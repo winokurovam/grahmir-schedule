@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Колпак для дракона</title>
+<style>
+:root { --bg: #21110A; --surface: #331D10; --ink: #F5ECE2; --muted: #BFA792; --line: #4B311F; --teal: #74CCD8; --teal-deep: #0F2C31; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 520px; margin: 0 auto; padding-block: 18px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+h1 { margin: 0; font-size: 22px; }
+p { margin: 0; color: var(--muted); }
+.stage { position: relative; width: 100%; max-width: 440px; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stage img.emblem { display: block; width: 100%; height: auto; pointer-events: none; }
+#hat { position: absolute; height: auto; cursor: grab; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); touch-action: none; }
+#hat:active { cursor: grabbing; }
+.row { display: grid; grid-template-columns: 90px 1fr 56px; gap: 10px; align-items: center; }
+.row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--teal); }
+.toggle { display: flex; gap: 8px; align-items: center; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--teal); }
+.result { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font: 15px/1.4 ui-monospace, Menlo, monospace; user-select: all; overflow-wrap: anywhere; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; }
+button { font: 600 15px/1 inherit; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+button.primary { background: var(--teal); border-color: var(--teal); color: var(--teal-deep); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Колпак для дракона</h1>
+  <p>Перетащите колпак пальцем или мышкой. Ползунками поменяйте размер и наклон. Потом скопируйте строчку внизу и пришлите её Claude.</p>
+
+  <div class="stage" id="stage">
+    <img class="emblem" src="assets/emblem.png" alt="Эмблема клуба">
+    <img id="hat" src="assets/santa-hat.svg" alt="Колпак" draggable="false">
+  </div>
+
+  <label class="row"><span>Размер</span><input type="range" id="size" min="10" max="45" step="0.5"><output id="size-v"></output></label>
+  <label class="row"><span>Наклон</span><input type="range" id="rot" min="-40" max="40" step="1"><output id="rot-v"></output></label>
+  <label class="toggle"><input type="checkbox" id="flip"> Помпон слева</label>
+
+  <div class="result" id="result"></div>
+  <div class="btns">
+    <button class="primary" id="copy" type="button">Скопировать</button>
+    <button id="reset" type="button">Как сейчас на сайте</button>
+  </div>
+</div>
+<script>
+// Текущее положение колпака на сайте (в процентах от размера эмблемы)
+const SITE = { left: 43, top: 23, width: 21, rot: 4, flip: true };
+const st = { ...SITE };
+const $ = id => document.getElementById(id);
+const hat = $('hat'), stage = $('stage');
+
+function render() {
+  hat.style.left = st.left + '%';
+  hat.style.top = st.top + '%';
+  hat.style.width = st.width + '%';
+  hat.style.transform = `${st.flip ? 'scaleX(-1) ' : ''}rotate(${st.rot}deg)`;
+  $('size').value = st.width; $('size-v').textContent = st.width + '%';
+  $('rot').value = st.rot; $('rot-v').textContent = st.rot + '°';
+  $('flip').checked = st.flip;
+  $('result').textContent = `колпак: left ${st.left.toFixed(1)}%, top ${st.top.toFixed(1)}%, width ${st.width}%, rotate ${st.rot}°, помпон ${st.flip ? 'слева' : 'справа'}`;
+}
+
+let drag = null;
+hat.addEventListener('pointerdown', e => {
+  try { hat.setPointerCapture(e.pointerId); } catch (err) { /* без захвата тоже работает */ }
+  drag = { x: e.clientX, y: e.clientY, left: st.left, top: st.top };
+  e.preventDefault();
+});
+hat.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const r = stage.getBoundingClientRect();
+  st.left = Math.round((drag.left + (e.clientX - drag.x) / r.width * 100) * 10) / 10;
+  st.top = Math.round((drag.top + (e.clientY - drag.y) / r.width * 100) * 10) / 10;
+  render();
+});
+const end = () => { drag = null; };
+hat.addEventListener('pointerup', end);
+hat.addEventListener('pointercancel', end);
+
+$('size').addEventListener('input', e => { st.width = +e.target.value; render(); });
+$('rot').addEventListener('input', e => { st.rot = +e.target.value; render(); });
+$('flip').addEventListener('change', e => { st.flip = e.target.checked; render(); });
+$('reset').addEventListener('click', () => { Object.assign(st, SITE); render(); });
+$('copy').addEventListener('click', () => {
+  const text = $('result').textContent;
+  const ok = () => { $('copy').textContent = 'Скопировано'; setTimeout(() => { $('copy').textContent = 'Скопировать'; }, 1500); };
+  const fallback = () => { const r = document.createRange(); r.selectNodeContents($('result')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent = 'Выделено, скопируйте'; };
+  try { navigator.clipboard.writeText(text).then(ok, fallback); } catch (e) { fallback(); }
+});
+render();
+</script>
+</body>
+</html>
