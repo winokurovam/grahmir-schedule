@@ -385,6 +385,10 @@ const CONFIG = {
       closed: true,                    // пометка «набор закрыт»
     },
   ],
+  // Игры, которые пока не показываем: скрыты до даты until (с этого дня появятся сами).
+  HIDE_UNTIL: [
+    { match: /lost island/i, until: '2027-01-06' },
+  ],
   IGNORE_POSTS: [
     { date: '2026-10-24', post: 'https://t.me/grahmirsdungeon/2359' },
   ],
@@ -825,7 +829,9 @@ $('copy').addEventListener('click', () => {
 load()
   .then(data => {
     state.rooms = data.rooms || [];
-    state.slots = (data.slots || []).filter(s => s.status !== 'busy').map(s =>
+    const today = ymd(new Date());
+    const hidden = s => (CONFIG.HIDE_UNTIL || []).some(h => today < h.until && h.match.test(s.title || ''));
+    state.slots = (data.slots || []).filter(s => s.status !== 'busy' && !hidden(s)).map(s =>
       (CONFIG.IGNORE_POSTS || []).some(x => x.date === s.date && x.post === s.post) ? { ...s, post: undefined } : s);
     state.dates = data.dates || [];
     state.updated = data.updated;
